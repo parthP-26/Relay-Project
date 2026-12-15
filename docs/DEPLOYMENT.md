@@ -1,43 +1,68 @@
-# Deploying Relay to Render
+# Free Deployment Guide (Zero Paid Plans / No Credit Card Stack)
 
-Relay includes a declarative Render Blueprint ([render.yaml](../render.yaml)) that provisions:
-1. **Managed PostgreSQL** (`relay-postgres` — supports `pgvector`)
-2. **Managed Redis / Key Value** (`relay-redis` — `noeviction` policy for BullMQ)
-3. **Relay API** (`relay-api` — Node.js + Express + automatic Dbmate SQL migrations on boot)
-4. **Delivery Worker** (`relay-worker` — dedicated BullMQ webhook worker)
-5. **Frontend Static Site** (`relay-frontend` — React + Vite with SPA rewrite rules)
+Relay can be deployed completely free without paid worker instances by running the BullMQ delivery worker embedded inside the API service (`EMBEDDED_WORKER=true`).
 
 ---
 
-## Step 1: Push to GitHub
+## Option A: 100% Free Render Blueprint (`render.yaml`)
 
-Your local Git repository is initialized. Create an empty repository on GitHub, then run:
+`render.yaml` has been updated to use **only `plan: free` services** (removing the paid `starter` background worker and setting `EMBEDDED_WORKER=true` on `relay-api`).
 
-```powershell
-git remote add origin https://github.com/<your-username>/<your-repo>.git
-git branch -M main
-git push -u origin main
-```
+1. Push your repo to GitHub:
+   ```powershell
+   git remote add origin https://github.com/<your-username>/<your-repo>.git
+   git push -u origin main
+   ```
+2. On Render (`https://dashboard.render.com`), click **New + -> Blueprint**, select your repo, and click **Apply**.
 
----
-
-## Step 2: Deploy with Render Blueprint
-
-1. Log in to **Render** (`https://dashboard.render.com`).
-2. Click **New +** -> **Blueprint**.
-3. Connect your GitHub repository containing `render.yaml`.
-4. Review the services and click **Apply**.
-
-> **Zero-Cost Free-Tier Note:** Render's `worker` service type requires a Starter plan. If you want to deploy Relay completely free for portfolio/demo usage, remove the `relay-worker` service in the Render dashboard and set `EMBEDDED_WORKER=true` on `relay-api` so the Express server runs the BullMQ delivery worker in the same process.
+> **Note:** If Render still asks your account for a card for Blueprints/Managed Postgres, use **Option B** below — every service in Option B offers a free tier with **no credit card required**.
 
 ---
 
-## Step 3: Post-Deploy Verification & Configuration
+## Option B: Zero-Credit-Card Stack (Recommended if Render Asks for a Card)
 
-1. **CORS Origin:** Once `relay-frontend` finishes deploying, copy its exact `https://<your-frontend>.onrender.com` URL and verify it matches `CORS_ORIGINS` on `relay-api`.
-2. **APP_URL / Swagger:** Render automatically sets `RENDER_EXTERNAL_URL` on `relay-api`, which Relay uses for `APP_URL` and Swagger UI (`/api/docs`).
-3. **Relay AI Provider (Optional):** By default `AI_PROVIDER=mock` is active so Relay AI works immediately with zero external keys. To enable live OpenAI (or compatible) models, set on `relay-api`:
-   - `AI_PROVIDER=openai` (or `compatible`)
-   - `AI_API_KEY=<your-api-key>`
-   - `AI_BASE_URL=https://api.openai.com/v1`
-4. **Verify Health:** Open `https://<your-api>.onrender.com/api/health` and confirm both `postgres: "up"` and `redis: "up"`.
+| Layer | Provider (No Card Required) | Free Tier |
+| :--- | :--- | :--- |
+| **PostgreSQL + `pgvector`** | **Neon** (`https://neon.tech`) or **Supabase** (`https://supabase.com`) | 0.5 GB Postgres 16 with `pgvector` pre-installed |
+| **Redis** | **Redis Cloud** (`https://redis.io/try-free`) or **Upstash** (`https://upstash.com`) | Free 30 MB Redis (Redis Cloud) or 500k cmds/mo (Upstash) |
+| **Backend API + Worker** | **Render Free Web Service** (individual service) or **Koyeb** (`https://www.koyeb.com`) | 512 MB RAM Node.js web service (`EMBEDDED_WORKER=true`) |
+| **React Frontend** | **Vercel** (`https://vercel.com`) or **Cloudflare Pages** | Unlimited static React/Vite hosting (`frontend/vercel.json` included) |
+
+### Step 1: Create Free PostgreSQL (Neon)
+1. Sign up at `https://neon.tech` (GitHub login, no credit card).
+2. Create a project and copy the **Connection string** (e.g. `postgresql://user:pass@ep-xxx.aws.neon.tech/neondb?sslmode=require`).
+
+### Step 2: Create Free Redis (Redis Cloud or Upstash)
+1. Sign up at `https://redis.io/try-free` (or `https://upstash.com`) with no credit card.
+2. Create a free database and copy the Redis URL (`redis://...` or `rediss://...`).
+
+### Step 3: Deploy Backend (`relay-api`) on Render Free Web Service (or Koyeb)
+1. On Render, click **New + -> Web Service** (do **not** use Blueprint) -> connect your GitHub repo.
+2. Configure:
+   - **Root Directory:** `backend`
+   - **Runtime:** `Node`
+   - **Build Command:** `bash scripts/render-build.sh`
+   - **Start Command:** `bash scripts/render-start.sh`
+   - **Instance Type:** `Free`
+3. Add Environment Variables:
+   - `NODE_ENV=production`
+   - `DATABASE_URL=<your Neon connection string>`
+   - `DATABASE_SSL=true`
+   - `REDIS_URL=<your Redis Cloud or Upstash URL>`
+   - `JWT_SECRET=<random 32+ char string>`
+   - `ENCRYPTION_KEY=<random 32+ char string>`
+   - `EMBEDDED_WORKER=true`
+   - `ALLOW_HTTP_WEBHOOKS=false`
+   - `AI_PROVIDER=mock` (or `openai` + `AI_API_KEY`)
+   - `CORS_ORIGINS=https://<your-vercel-app>.vercel.app` (update after Step 4)
+
+### Step 4: Deploy Frontend on Vercel (No Credit Card)
+1. Sign in to `https://vercel.com` with GitHub -> **Add New Project** -> select your repo.
+2. Configure:
+   - **Root Directory:** `frontend`
+   - **Framework Preset:** `Vite`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+3. Add Environment Variable:
+   - `VITE_API_BASE_URL=https://<your-backend-url>/api`
+4. Deploy, copy your Vercel URL (`https://...vercel.app`), and paste it into `CORS_ORIGINS` on your backend service!

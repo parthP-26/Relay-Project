@@ -192,7 +192,9 @@ export function createDeliveryWorker() {
     async (job) => processDeliveryJob(job.data.deliveryId),
     {
       connection,
-      concurrency: 10,
+      concurrency: 5,
+      stalledInterval: 120000,
+      drainDelay: 10,
     }
   );
 

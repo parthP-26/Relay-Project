@@ -41,41 +41,12 @@ services:
         value: https://relay-frontend.onrender.com
       - key: ALLOW_HTTP_WEBHOOKS
         value: "false"
-      # Set EMBEDDED_WORKER=true if deploying without the separate relay-worker paid service
+      # Runs BullMQ webhook delivery worker inside the free web service (no paid worker needed)
       - key: EMBEDDED_WORKER
-        value: "false"
+        value: "true"
       # Switch AI_PROVIDER to "openai" or "compatible" and add AI_API_KEY in Render Dashboard
       - key: AI_PROVIDER
         value: mock
-
-  - type: worker
-    name: relay-worker
-    runtime: node
-    rootDir: backend
-    plan: starter
-    buildCommand: npm ci --omit=dev
-    startCommand: node src/workers/deliveryWorkerRunner.js
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: DATABASE_URL
-        fromDatabase:
-          name: relay-postgres
-          property: connectionString
-      - key: DATABASE_SSL
-        value: auto
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: relay-redis
-          property: connectionString
-      - key: ENCRYPTION_KEY
-        fromService:
-          type: web
-          name: relay-api
-          envVarKey: ENCRYPTION_KEY
-      - key: ALLOW_HTTP_WEBHOOKS
-        value: "false"
 
   - type: web
     name: relay-frontend
