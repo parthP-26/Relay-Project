@@ -1,0 +1,17 @@
+{
+  "name": "relay-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Relay — Event & Webhook Delivery Platform",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test",
+    "lint:backend": "npm --prefix backend run lint"
+  },
+  "engines": {
+    "node": ">=20.18.0",
+    "npm": ">=10.0.0"
+  }
+}
