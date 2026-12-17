@@ -63,4 +63,4 @@ services:
         fromService:
           type: web
           name: relay-api
-          property: host
+          envVarKey: RENDER_EXTERNAL_URL

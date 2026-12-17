@@ -46,6 +46,15 @@ export function createApp({
   app.use(httpLogger);
   app.use('/api', generalApiRateLimiter);
 
+  app.get('/', (_req, res) => {
+    res.status(200).json({
+      success: true,
+      service: 'relay-api',
+      health: '/api/health',
+      docs: '/api/docs',
+    });
+  });
+
   app.get('/api/health', async (_req, res) => {
     const status = await healthCheckFn();
     const code = status.ok ? 200 : 503;
