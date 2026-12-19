@@ -61,6 +61,7 @@ export function createDeliveryService({
         deliveryId: updated.id,
         attemptTarget: updated.attemptCount + 1,
         delayMs: 0,
+        jobIdSuffix: `manual-${Date.now()}`,
       });
 
       return {

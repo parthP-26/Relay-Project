@@ -7,6 +7,11 @@ export const WEBHOOK_QUEUE_NAME = 'relay-webhook-deliveries';
 let queueInstance = null;
 let queueConnection = null;
 
+export function buildDeliveryJobId({ deliveryId, attemptTarget = 1, jobIdSuffix = '' }) {
+  const base = `delivery-${deliveryId}-attempt-${attemptTarget}`;
+  return jobIdSuffix ? `${base}-${jobIdSuffix}` : base;
+}
+
 export function getWebhookQueue() {
   if (!queueInstance) {
     queueConnection = createRedisConnection();
@@ -22,9 +27,14 @@ export function getWebhookQueue() {
   return queueInstance;
 }
 
-export async function enqueueDeliveryJob({ deliveryId, attemptTarget = 1, delayMs = 0 }) {
+export async function enqueueDeliveryJob({
+  deliveryId,
+  attemptTarget = 1,
+  delayMs = 0,
+  jobIdSuffix = '',
+}) {
   const queue = getWebhookQueue();
-  const jobId = `delivery:${deliveryId}:attempt:${attemptTarget}`;
+  const jobId = buildDeliveryJobId({ deliveryId, attemptTarget, jobIdSuffix });
   await queue.add(
     'deliver-webhook',
     { deliveryId, attemptTarget },
@@ -33,7 +43,7 @@ export async function enqueueDeliveryJob({ deliveryId, attemptTarget = 1, delayM
       delay: Math.max(0, delayMs),
     }
   );
-  logger.debug({ deliveryId, attemptTarget, delayMs }, 'Enqueued webhook delivery job');
+  logger.debug({ deliveryId, attemptTarget, delayMs, jobId }, 'Enqueued webhook delivery job');
 }
 
 export async function closeWebhookQueue() {

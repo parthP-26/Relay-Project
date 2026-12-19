@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { processDeliveryJob } from '../src/workers/deliveryWorker.js';
+import { buildDeliveryJobId } from '../src/queues/webhookQueue.js';
 import {
   encryptSecret,
   generateSigningSecret,
@@ -180,5 +181,19 @@ describe('Webhook Delivery Worker', () => {
     expect(res400.status).toBe('PERMANENTLY_FAILED');
     expect(res400.shouldRetry).toBe(false);
     expect(enqueue400).not.toHaveBeenCalled();
+  });
+
+  it('generates BullMQ-safe jobIds without colons', () => {
+    const id = buildDeliveryJobId({ deliveryId: 'del_123', attemptTarget: 1 });
+    expect(id).toBe('delivery-del_123-attempt-1');
+    expect(id).not.toContain(':');
+
+    const manualId = buildDeliveryJobId({
+      deliveryId: 'del_123',
+      attemptTarget: 2,
+      jobIdSuffix: 'manual-999',
+    });
+    expect(manualId).toBe('delivery-del_123-attempt-2-manual-999');
+    expect(manualId).not.toContain(':');
   });
 });
