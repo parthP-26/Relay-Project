@@ -13,7 +13,7 @@ const API_BASE_URL = resolveApiBaseUrl();
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15000,
+  timeout: 65000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -30,13 +30,15 @@ export function setAuthToken(token) {
 apiClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    const serverMessage =
-      error?.response?.data?.error?.message ||
-      error?.message ||
-      'An unexpected error occurred';
+    const isTimeout = error?.code === 'ECONNABORTED';
+    const serverMessage = isTimeout
+      ? 'Request timed out while waiting for the server. On free-tier hosting, cold starts can take up to 50s—please try again.'
+      : error?.response?.data?.error?.message ||
+        error?.message ||
+        'An unexpected error occurred';
     const enriched = new Error(serverMessage);
     enriched.status = error?.response?.status;
-    enriched.code = error?.response?.data?.error?.code;
+    enriched.code = error?.response?.data?.error?.code || error?.code;
     enriched.details = error?.response?.data?.error?.details;
     return Promise.reject(enriched);
   }

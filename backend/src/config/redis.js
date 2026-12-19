@@ -23,7 +23,13 @@ export function createRedisConnection(options = {}) {
 
 export function getRedisClient() {
   if (!redisClient) {
-    redisClient = createRedisConnection();
+    // HTTP rate limiting and caching must fail fast so requests never hang if Redis is cold
+    redisClient = createRedisConnection({
+      maxRetriesPerRequest: 1,
+      connectTimeout: 3000,
+      commandTimeout: 2000,
+      enableOfflineQueue: false,
+    });
   }
   return redisClient;
 }
